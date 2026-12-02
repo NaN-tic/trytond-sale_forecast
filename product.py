@@ -236,7 +236,7 @@ class Template(metaclass=PoolMeta):
             start, previous_end, current_start, end = periods[name]
             if current_start >= end:
                 continue
-            for batch in grouped_slice(templates):
+            for batch in grouped_slice(templates, count=1000):
                 ids = [t.id for t in batch]
                 totals = []
                 for lower, upper in ((start, previous_end), (current_start, end)):
