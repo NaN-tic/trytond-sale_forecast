@@ -69,7 +69,7 @@ class TestForecastCalendarAcceptance(unittest.TestCase):
         # to fall entirely within the rolling one-year distribution window.
         reference = date.today() + timedelta(weeks=2)
         month = (reference.replace(day=28) + timedelta(days=4)).replace(day=1)
-        if month.weekday() == 0:
+        while month.weekday() == 0:
             month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
         week = month - timedelta(days=month.weekday())
         history_year = week.isocalendar().year - 1
