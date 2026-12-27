@@ -2560,3 +2560,35 @@ msgstr "Validació del model setmanal"
 msgctxt "model:ir.message,text:msg_statistical_general"
 msgid "Select General for statistical forecasting."
 msgstr "Selecciona General per a la previsió estadística."
+
+msgctxt "field:sales.forecast,reconcile_family:"
+msgid "Reconcile family demand"
+msgstr "Reconcilia la demanda per família"
+
+msgctxt "field:sales.forecast,promotion_start:"
+msgid "Promotion start"
+msgstr "Inici de promoció"
+
+msgctxt "field:sales.forecast,promotion_end:"
+msgid "Promotion end"
+msgstr "Fi de promoció"
+
+msgctxt "field:sales.forecast,promotion_percent:"
+msgid "Promotion uplift (%)"
+msgstr "Variació promocional (%)"
+
+msgctxt "field:sales.forecast.calculation,reconcile_family:"
+msgid "Reconcile family demand"
+msgstr "Reconcilia la demanda per família"
+
+msgctxt "field:sales.forecast.calculation,promotion_start:"
+msgid "Promotion start"
+msgstr "Inici de promoció"
+
+msgctxt "field:sales.forecast.calculation,promotion_end:"
+msgid "Promotion end"
+msgstr "Fi de promoció"
+
+msgctxt "field:sales.forecast.calculation,promotion_percent:"
+msgid "Promotion uplift (%)"
+msgstr "Variació promocional (%)"

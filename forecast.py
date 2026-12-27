@@ -1608,10 +1608,20 @@ class StatisticalOptions:
         domain=[('type', '=', 'warehouse')], ondelete='RESTRICT',
         states={'invisible': ~Eval('statistical_case')})
 
+    reconcile_family = fields.Boolean("Reconcile family demand",
+        states={'invisible': ~Eval('statistical_case')})
+    promotion_start = fields.Date("Promotion start", states={'invisible': ~Eval('statistical_case')})
+    promotion_end = fields.Date("Promotion end", states={'invisible': ~Eval('statistical_case')})
+    promotion_percent = fields.Float("Promotion uplift (%)",
+        domain=['OR', ('promotion_percent', '=', None), ('promotion_percent', '>=', -100)],
+        states={'invisible': ~Eval('statistical_case')})
+
     @fields.depends('statistical_case')
     def on_change_statistical_case(self):
         if not self.statistical_case:
             self.forecast_warehouse = None
+            self.reconcile_family = False
+            self.promotion_start = self.promotion_end = self.promotion_percent = None
 
 
 class SalesForecastCalculation(StatisticalOptions, ModelSingleton, ModelSQL, ModelView):
@@ -1621,6 +1631,7 @@ class SalesForecastCalculation(StatisticalOptions, ModelSingleton, ModelSQL, Mod
     company = fields.Many2One('company.company', 'Company', required=True)
     calendar = fields.Many2One('sales.forecast.calendar', 'Calendar')
     family_category = fields.Many2One('product.category', 'Product Family Root',
+        states={'required': Eval('reconcile_family', False)},
         context={'company': Eval('company', -1)},
         help='Root used to load product families for category increases. '
             'Descendant categories are considered. This does not replace '
@@ -1970,6 +1981,8 @@ class SalesForecastCalculation(StatisticalOptions, ModelSingleton, ModelSQL, Mod
                     record.start_date,
                     record.end_date),
                 'calculation': record.id,
+                **({f: getattr(record, f) for f in ('reconcile_family', 'promotion_start',
+                    'promotion_end', 'promotion_percent')} if method == 'general' and record.statistical_case else {}),
                 'statistical_case': record.statistical_case if method == 'general' else None,
                 'forecast_warehouse': (record.forecast_warehouse.id if method == 'general'
                     and record.statistical_case and record.forecast_warehouse else None),
@@ -2077,15 +2090,58 @@ class SalesForecast(StatisticalOptions, Workflow, ModelSQL, ModelView):
             totals[key][(stamp - first).days // 7] += float(amount)
         horizon = (weeks[-1] - cutoff).days // 7 + 1
         results, details = {}, []
+        weights_by_week = {}
         for template in templates:
             fit = project(totals[template.id], horizon, 52, validation=12)
             wape = '—' if fit['wape'] is None else str(fit['wape']) + '%'
             details.append(f"{template.rec_name} · {fit['model']} · WAPE {wape} · "
                 f"MAE {fit['mae']:.2f} · Δ {fit['bias']:+.2f}")
+            if fit['peaks']:
+                details.append("  ↑ " + ", ".join(str(first + timedelta(weeks=i)) for i in fit['peaks']))
+            audit = fit['audit']
+            details.append(f"  MAE 1/2/4 · {audit['model']} · " +
+                ' / '.join(f'{v:.2f}' for v in audit['mae']))
             for week in weeks:
                 i = (week - cutoff).days // 7
+                weights_by_week[template.id, week] = fit['values'][i]
                 results[template.id, week] = fit[forecast.statistical_case][i]
                 details.append(f"  {week}   {fit['low'][i]:.2f} ≤ {fit['values'][i]:.2f} ≤ {fit['high'][i]:.2f}")
+        if forecast.reconcile_family and forecast.family_category:
+            groups = {}
+            for template in templates:
+                families = set()
+                for category in template.categories_all:
+                    while category.parent and category.parent != forecast.family_category:
+                        category = category.parent
+                    if category.parent == forecast.family_category:
+                        families.add(category)
+                if len(families) == 1:
+                    family, = families
+                    groups.setdefault((family, template.default_uom), []).append(template.id)
+            for (family, unit), ids in groups.items():
+                if len(ids) < 2:
+                    continue
+                history = [sum(row) for row in zip(*(totals[k] for k in ids))]
+                aggregate = project(history, horizon, 52, validation=12)
+                details.append(f"  Σ {family.rec_name} ({unit.symbol}) · {aggregate['model']}")
+                for week in weeks:
+                    target = aggregate[forecast.statistical_case][(week - cutoff).days // 7]
+                    weights = [weights_by_week[k, week] for k in ids]
+                    if not sum(weights):
+                        weights = [sum(max(0, v) for v in totals[k]) for k in ids]
+                    volume = sum(weights)
+                    if volume:
+                        for k, weight in zip(ids, weights):
+                            results[k, week] = target * weight / volume
+        if forecast.promotion_percent:
+            for k, week in results:
+                days = (min(week + timedelta(days=6), forecast.promotion_end)
+                    - max(week, forecast.promotion_start)).days + 1
+                results[k, week] *= 1 + forecast.promotion_percent * max(0, days) / 700
+        if forecast.reconcile_family or forecast.promotion_percent:
+            for template in templates:
+                details.append(f"  → {template.rec_name} · " + " / ".join(
+                    f"{results[template.id, week]:.2f}" for week in weeks))
         return results, '\n'.join(details)
 
     name = fields.Char('Name', required=True,
@@ -2122,7 +2178,9 @@ class SalesForecast(StatisticalOptions, Workflow, ModelSQL, ModelView):
             'readonly': Eval('state') != 'draft',
             })
     family_category = fields.Many2One('product.category',
-        'Product Family Root', readonly=True, ondelete='RESTRICT',
+        'Product Family Root', ondelete='RESTRICT',
+        states={'readonly': (Eval('state') != 'draft') | ~Eval('reconcile_family', False),
+            'required': Eval('reconcile_family', False)},
         context={'company': Eval('company', -1)},
         help='Root used to load product families for category increases. '
             'Descendant categories are considered. This does not replace '
@@ -2205,7 +2263,8 @@ class SalesForecast(StatisticalOptions, Workflow, ModelSQL, ModelView):
     @classmethod
     def __setup__(cls):
         super().__setup__()
-        for field in (cls.statistical_case, cls.forecast_warehouse):
+        for field in (cls.statistical_case, cls.forecast_warehouse,
+                cls.promotion_start, cls.promotion_end, cls.promotion_percent, cls.reconcile_family):
             field.states['readonly'] = Eval('state') != 'draft'
 
         cls._order = [('computed_at', 'DESC NULLS LAST'), ('id', 'DESC')]
@@ -2304,6 +2363,9 @@ class SalesForecast(StatisticalOptions, Workflow, ModelSQL, ModelView):
             if ((forecast.statistical_case and forecast.calculation_method != 'general')
                     or (forecast.forecast_warehouse and not forecast.statistical_case)):
                 raise UserError(gettext('sale_forecast.msg_statistical_general'))
+            if forecast.promotion_percent and (not forecast.promotion_start or not forecast.promotion_end
+                    or forecast.promotion_start > forecast.promotion_end):
+                raise UserError(gettext('sale_forecast.msg_invalid_period'))
             if forecast.start_date > forecast.end_date:
                 raise UserError(gettext(
                     'sale_forecast.msg_invalid_period'))

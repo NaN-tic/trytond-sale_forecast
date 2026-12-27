@@ -5,8 +5,11 @@ from unittest.mock import patch
 
 from proteus import Model, Wizard
 from trytond.modules.company.tests.tools import create_company, get_company
-from trytond.tests.test_tryton import drop_db
+from trytond.modules.sale_forecast.statistical import project
+from trytond.pool import Pool
+from trytond.tests.test_tryton import DB_NAME, drop_db
 from trytond.tests.tools import activate_modules
+from trytond.transaction import Transaction
 
 
 class TestSalesHistoryFromSales(unittest.TestCase):
@@ -368,6 +371,41 @@ class TestSalesHistoryFromSales(unittest.TestCase):
                 plan.click('calculate')
                 plan.reload()
                 self.assertIn('WAPE', plan.accuracy)
-                self.assertIn('MAE', plan.accuracy)
+                self.assertIn('MAE 1/2/4', plan.accuracy)
                 quantities.append(plan.lines[0].base_quantity)
             self.assertEqual(quantities, sorted(quantities))
+
+        with self.subTest(scenario='Reconcile a family and prorate a promotion'):
+            without_history.reload()
+            without_history.sale_forecast_method = 'general'
+            without_history.categories.append(Category(child.id))
+            without_history.save()
+            plan = Forecast(name='Family', company=company, family_category=root,
+                calculation_method='general', statistical_case='values',
+                start_date=start, end_date=start + timedelta(days=6),
+                promotion_start=start, promotion_end=start + timedelta(days=1),
+                promotion_percent=70, reconcile_family=True)
+            plan.product_templates.extend([ProductTemplate(t.id) for t in (template, without_history)])
+            plan.save()
+            family_name = child.rec_name
+            with Transaction().start(DB_NAME, config.user, context=config.context):
+                history = Pool().get('sales.forecast.sale_history')
+                model = Pool().get('sales.forecast')
+                record = model(plan.id)
+                def sales(company, first, last, **kwargs):
+                    for i in range(116):
+                        for t, q in [(template, 10), (without_history, 5)]:
+                            yield t.id, first + timedelta(weeks=i), q
+                with patch.object(history, '_aggregated_sale_rows', sales):
+                    estimates, detail = model._statistical_weeks(record, record.product_templates)
+                self.assertIn('Σ ' + family_name, detail)
+                self.assertAlmostEqual(sum(estimates.values()), 18)
+                self.assertAlmostEqual(estimates[template.id, start], 12)
+
+        with self.subTest(scenario='Audit intermittent demand and isolated peaks'):
+            fit = project([0, 0, 0, 10] * 29, 6, 52, validation=12)
+            self.assertTrue({'Croston', 'TSB'} <= fit['errors'].keys())
+            self.assertEqual(len(fit['audit']['mae']), 3)
+            fit = project([10] * 115 + [200], 4, 52, validation=12)
+            self.assertEqual(fit['peaks'], [115])
+            self.assertEqual(fit['audit']['mae'], [0, 0, 47.5])
