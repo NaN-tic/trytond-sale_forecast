@@ -19,6 +19,7 @@ from trytond.exceptions import UserError
 from trytond.wizard import Button, StateTransition, StateView, Wizard
 
 from .product import FORECAST_METHODS
+from .statistical import project
 
 DAY_TYPES = [
     ('festive', 'Festivo'),
@@ -205,7 +206,7 @@ class SalesForecastSaleHistory(ModelSQL, ModelView):
 
     @classmethod
     def _aggregated_sale_rows(cls, company, start_date=None, end_date=None,
-            party_category=None):
+            party_category=None, warehouse=None, templates=None):
         pool = Pool()
         Sale = pool.get('sale.sale')
         SaleLine = pool.get('sale.line')
@@ -233,6 +234,10 @@ class SalesForecastSaleHistory(ModelSQL, ModelView):
             & (template.salable == True)
             & (template.type == 'goods')
         )
+        if warehouse:
+            where &= sale.warehouse == warehouse.id
+        if templates:
+            where &= product.template.in_(templates)
         if party_category:
             Category = pool.get('party.category')
             Relation = pool.get('party.party-party.category').__table__()
@@ -1592,7 +1597,24 @@ class SalesForecastCalculationProductIncrease(
             'increase.')
 
 
-class SalesForecastCalculation(ModelSingleton, ModelSQL, ModelView):
+class StatisticalOptions:
+    __slots__ = ()
+
+    statistical_case = fields.Selection([
+        (None, "Standard"), ('values', "Expected demand"),
+        ('low', "Low demand"), ('high', "High demand")],
+        "Statistical forecast (General)")
+    forecast_warehouse = fields.Many2One('stock.location', "Forecast warehouse",
+        domain=[('type', '=', 'warehouse')], ondelete='RESTRICT',
+        states={'invisible': ~Eval('statistical_case')})
+
+    @fields.depends('statistical_case')
+    def on_change_statistical_case(self):
+        if not self.statistical_case:
+            self.forecast_warehouse = None
+
+
+class SalesForecastCalculation(StatisticalOptions, ModelSingleton, ModelSQL, ModelView):
     'Sales Forecast Calculation'
     __name__ = 'sales.forecast.calculation'
 
@@ -1948,6 +1970,9 @@ class SalesForecastCalculation(ModelSingleton, ModelSQL, ModelView):
                     record.start_date,
                     record.end_date),
                 'calculation': record.id,
+                'statistical_case': record.statistical_case if method == 'general' else None,
+                'forecast_warehouse': (record.forecast_warehouse.id if method == 'general'
+                    and record.statistical_case and record.forecast_warehouse else None),
                 'company': record.company.id,
                 'calendar': record.calendar.id if record.calendar else None,
                 'general_increase_percentage':
@@ -2027,9 +2052,41 @@ class SalesForecastCalculation(ModelSingleton, ModelSQL, ModelView):
         cls._run_method(records, 'manual')
 
 
-class SalesForecast(Workflow, ModelSQL, ModelView):
+class SalesForecast(StatisticalOptions, Workflow, ModelSQL, ModelView):
     'Sales Forecast'
     __name__ = 'sales.forecast'
+
+    project_demand = staticmethod(project)
+
+    accuracy = fields.Text("Weekly model validation", readonly=True,
+        states={'invisible': ~Eval('statistical_case')})
+
+    @classmethod
+    def _statistical_weeks(cls, forecast, templates):
+        if not forecast.statistical_case or not templates:
+            return {}, None
+        pool = Pool()
+        today = pool.get('ir.date').today()
+        weeks = list(cls._iter_weeks(forecast.start_date, forecast.end_date))
+        cutoff = min(weeks[0], today - timedelta(days=today.weekday()))
+        first = cutoff - timedelta(weeks=116)
+        totals = {t.id: [0.] * 116 for t in templates}
+        for key, stamp, amount in pool.get('sales.forecast.sale_history')._aggregated_sale_rows(
+                forecast.company, first, cutoff - timedelta(days=1),
+                warehouse=forecast.forecast_warehouse, templates=list(totals)):
+            totals[key][(stamp - first).days // 7] += float(amount)
+        horizon = (weeks[-1] - cutoff).days // 7 + 1
+        results, details = {}, []
+        for template in templates:
+            fit = project(totals[template.id], horizon, 52, validation=12)
+            wape = '—' if fit['wape'] is None else str(fit['wape']) + '%'
+            details.append(f"{template.rec_name} · {fit['model']} · WAPE {wape} · "
+                f"MAE {fit['mae']:.2f} · Δ {fit['bias']:+.2f}")
+            for week in weeks:
+                i = (week - cutoff).days // 7
+                results[template.id, week] = fit[forecast.statistical_case][i]
+                details.append(f"  {week}   {fit['low'][i]:.2f} ≤ {fit['values'][i]:.2f} ≤ {fit['high'][i]:.2f}")
+        return results, '\n'.join(details)
 
     name = fields.Char('Name', required=True,
         states={'readonly': Eval('state') != 'draft'})
@@ -2148,6 +2205,9 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
     @classmethod
     def __setup__(cls):
         super().__setup__()
+        for field in (cls.statistical_case, cls.forecast_warehouse):
+            field.states['readonly'] = Eval('state') != 'draft'
+
         cls._order = [('computed_at', 'DESC NULLS LAST'), ('id', 'DESC')]
         cls._transitions |= set((
             ('draft', 'calculated'),
@@ -2241,6 +2301,9 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
     def validate(cls, forecasts):
         super().validate(forecasts)
         for forecast in forecasts:
+            if ((forecast.statistical_case and forecast.calculation_method != 'general')
+                    or (forecast.forecast_warehouse and not forecast.statistical_case)):
+                raise UserError(gettext('sale_forecast.msg_statistical_general'))
             if forecast.start_date > forecast.end_date:
                 raise UserError(gettext(
                     'sale_forecast.msg_invalid_period'))
@@ -2382,13 +2445,20 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
         current_year_quantities = cls._current_year_quantity_map(
             forecast.company, [
                 template.id for template in templates
-            ], forecast.start_date, forecast.end_date)
+            ], forecast.start_date, forecast.end_date, forecast.forecast_warehouse)
+        estimates, accuracy = cls._statistical_weeks(forecast, templates)
         to_create = []
         for template in templates:
             for week_start in cls._iter_weeks(
                     forecast.start_date, forecast.end_date):
-                quantity, adjustment, base_quantity = cls._compute_quantity(
-                    forecast, template, week_start)
+                if estimates:
+                    base_quantity = max(0., estimates[template.id, week_start]
+                        * (1 + cls._general_percentage(forecast, template)))
+                    quantity, adjustment = cls._calendar_week_quantity(
+                        forecast, template, week_start, base_quantity)
+                else:
+                    quantity, adjustment, base_quantity = cls._compute_quantity(
+                        forecast, template, week_start)
                 packaging_quantities = _convert_packaging_quantities(
                     template, units=round(quantity, 2), round_up=True)
                 package, _, _ = _packaging_capabilities(template)
@@ -2428,6 +2498,7 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
             daily_lines = DailyLine.create(cls._daily_line_values(lines))
             cls._refresh_monthly_lines(forecast, daily_lines)
         cls.write([forecast], {
+            'accuracy': accuracy,
             'computed_at': datetime.now(),
         })
 
@@ -2456,13 +2527,20 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
         current_year_quantities = cls._current_year_quantity_map(
             forecast.company, [
                 template.id for template in templates
-            ], forecast.start_date, forecast.end_date)
+            ], forecast.start_date, forecast.end_date, forecast.forecast_warehouse)
+        estimates, accuracy = cls._statistical_weeks(forecast, templates)
         to_create = []
         for template in templates:
             for week_start in cls._iter_weeks(
                     forecast.start_date, forecast.end_date):
-                quantity, adjustment, base_quantity = cls._compute_quantity(
-                    forecast, template, week_start)
+                if estimates:
+                    base_quantity = max(0., estimates[template.id, week_start]
+                        * (1 + cls._general_percentage(forecast, template)))
+                    quantity, adjustment = cls._calendar_week_quantity(
+                        forecast, template, week_start, base_quantity)
+                else:
+                    quantity, adjustment, base_quantity = cls._compute_quantity(
+                        forecast, template, week_start)
                 packaging_quantities = _convert_packaging_quantities(
                     template, units=round(quantity, 2), round_up=True)
                 package, _, _ = _packaging_capabilities(template)
@@ -2522,6 +2600,7 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
             'manual': 'last_manual_calculated_at',
         }[method]
         cls.write([forecast], {
+                'accuracy': accuracy,
                 'state': 'calculated',
                 'computed_at': datetime.now(),
                 field_name: datetime.now(),
@@ -2550,8 +2629,12 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
 
     @classmethod
     def _current_year_quantity_map(cls, company, product_template_ids,
-            start_date, end_date):
+            start_date, end_date, warehouse=None):
         SaleHistory = Pool().get('sales.forecast.sale_history')
+        if warehouse and product_template_ids:
+            return {(key, day): amount for key, day, amount
+                in SaleHistory._aggregated_sale_rows(company, start_date,
+                    end_date, warehouse=warehouse, templates=product_template_ids)}
         return SaleHistory.range_quantity_map(
             company, product_template_ids, start_date, end_date)
 
@@ -2577,7 +2660,7 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
         end_date = max(line.week_end for line in lines)
         current_year_quantities = cls._current_year_quantity_map(
             lines[0].forecast.company, product_template_ids,
-            start_date, end_date)
+            start_date, end_date, lines[0].forecast.forecast_warehouse)
         for line in lines:
             Line.write([line], {
                 'current_year_quantity': cls._current_year_week_quantity(
@@ -2599,7 +2682,7 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
         end_date = max(line.date for line in daily_lines)
         current_year_quantities = cls._current_year_quantity_map(
             daily_lines[0].forecast.company, product_template_ids,
-            start_date, end_date)
+            start_date, end_date, daily_lines[0].forecast.forecast_warehouse)
         for line in daily_lines:
             DailyLine.write([line], {
                 'current_year_quantity': current_year_quantities.get(
@@ -2631,7 +2714,7 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
         end_date = max(line.week_end for line in lines) if lines else None
         current_year_quantities = cls._current_year_quantity_map(
             lines[0].forecast.company, product_template_ids,
-            start_date, end_date)
+            start_date, end_date, lines[0].forecast.forecast_warehouse)
         history_dates = set()
         for line in lines:
             for offset in range(7):
@@ -2639,9 +2722,14 @@ class SalesForecast(Workflow, ModelSQL, ModelView):
                 history_dates.add(previous_year_date(current_date, 1))
                 history_dates.add(previous_year_date(current_date, 2))
                 history_dates.add(previous_year_date(current_date, 3))
-        history_quantities = SaleHistory.quantity_map(
-            lines[0].forecast.company, product_template_ids,
-            list(history_dates))
+        forecast = lines[0].forecast
+        if forecast.forecast_warehouse and history_dates:
+            history_quantities = cls._current_year_quantity_map(
+                forecast.company, product_template_ids, min(history_dates),
+                max(history_dates), forecast.forecast_warehouse)
+        else:
+            history_quantities = SaleHistory.quantity_map(
+                forecast.company, product_template_ids, list(history_dates))
 
         values = []
         for line in lines:

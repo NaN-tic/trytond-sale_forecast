@@ -104,3 +104,25 @@ the historical base quantity unchanged before calendar adjustments.
 Export Latest Forecasts to Excel downloads weekly lines from the latest calculated
 forecast per method for the current calculation and company, matching Open Latest
 Forecasts. Includes product, variant, dates, units, boxes and pallets.
+
+Statistical forecasts
+---------------------
+
+In General calculation, choose Expected, Low or High demand and optionally
+a warehouse. Standard keeps the existing calculation. Review Weekly model
+validation before using the results. Each template uses up to 116 closed
+weeks of sales before the forecast and before the current week. Weeks
+without sales count as zero, including periods before the first sale.
+
+The model with the lowest rolling one-week absolute error over the last
+12 weeks wins. Candidates are a three-week mean, a six-week median, the
+same week 52 weeks earlier, ARIMA(1,1,0) and additive Holt-Winters.
+MAE is in product units. Positive bias indicates overestimation. WAPE is
+the total absolute error divided by observed demand and is undefined
+when demand is zero. These are selection scores on historical data.
+
+Low and High use the empirical 90th percentile of absolute errors scaled
+by the square root of weeks ahead. These scenarios do not guarantee
+coverage. Check short histories, promotions and isolated peaks manually.
+The displayed weekly estimates precede growth and calendar adjustments.
+Warehouse-specific and Low/High runs stay out of company-wide comparisons.

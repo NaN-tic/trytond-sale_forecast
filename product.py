@@ -294,6 +294,9 @@ class Template(metaclass=PoolMeta):
             lines = Line.search([
                     ('product_template', '=', template.id),
                     ('forecast.state', '=', 'calculated'),
+                    ('forecast.forecast_warehouse', '=', None),
+                    ['OR', ('forecast.statistical_case', '=', None),
+                        ('forecast.statistical_case', '=', 'values')],
                     ('forecast.company', '=',
                         Transaction().context.get('company')),
                     ], order=[

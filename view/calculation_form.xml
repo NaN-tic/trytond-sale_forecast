@@ -4,6 +4,12 @@
     <field name="company"/>
     <label name="calendar"/>
     <field name="calendar"/>
+    <newline/>
+    <label name="statistical_case"/>
+    <field name="statistical_case"/>
+    <label name="forecast_warehouse"/>
+    <field name="forecast_warehouse"/>
+    <newline/>
     <label name="refresh_parameters"/>
     <field name="refresh_parameters"/>
     <label name="start_date"/>

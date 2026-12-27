@@ -2572,3 +2572,59 @@ msgstr "Duplicar la última previsión manual"
 msgctxt "model:ir.action.report,name:report_latest_forecasts"
 msgid "Latest Forecasts Excel"
 msgstr "Últimas previsiones Excel"
+
+msgctxt "field:sales.forecast,statistical_case:"
+msgid "Statistical forecast (General)"
+msgstr "Previsión estadística (General)"
+
+msgctxt "field:sales.forecast,forecast_warehouse:"
+msgid "Forecast warehouse"
+msgstr "Almacén de previsión"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "Standard"
+msgstr "Estándar"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "Expected demand"
+msgstr "Demanda prevista"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "Low demand"
+msgstr "Demanda baja"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "High demand"
+msgstr "Demanda alta"
+
+msgctxt "field:sales.forecast.calculation,statistical_case:"
+msgid "Statistical forecast (General)"
+msgstr "Previsión estadística (General)"
+
+msgctxt "field:sales.forecast.calculation,forecast_warehouse:"
+msgid "Forecast warehouse"
+msgstr "Almacén de previsión"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "Standard"
+msgstr "Estándar"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "Expected demand"
+msgstr "Demanda prevista"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "Low demand"
+msgstr "Demanda baja"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "High demand"
+msgstr "Demanda alta"
+
+msgctxt "field:sales.forecast,accuracy:"
+msgid "Weekly model validation"
+msgstr "Validación del modelo semanal"
+
+msgctxt "model:ir.message,text:msg_statistical_general"
+msgid "Select General for statistical forecasting."
+msgstr "Selecciona General para la previsión estadística."
