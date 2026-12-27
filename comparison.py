@@ -133,6 +133,9 @@ class Comparison(ModelSQL, ModelView):
             for line in ForecastLine.search([
                     ('forecast.company', '=', report.company.id),
                     ('forecast.state', '=', 'calculated'),
+                    ('forecast.forecast_warehouse', '=', None),
+                    ['OR', ('forecast.statistical_case', '=', None),
+                        ('forecast.statistical_case', '=', 'values')],
                     ('product_template', 'in', [p.id for p in templates]),
                     ('week_start', '>=', start), ('week_start', '<=', end),
                     ], order=[('forecast.computed_at', 'DESC'),

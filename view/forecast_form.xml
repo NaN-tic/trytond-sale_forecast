@@ -12,6 +12,16 @@
     <field name="calendar"/>
     <label name="general_increase_percentage"/>
     <field name="general_increase_percentage" factor="100"/>
+    <newline/>
+    <label name="statistical_case"/>
+    <field name="statistical_case"/>
+    <label name="forecast_warehouse"/>
+    <field name="forecast_warehouse"/>
+    <newline/>
+    <group id="accuracy_panel" col="1" colspan="6">
+        <label name="accuracy"/>
+        <field name="accuracy" height="110"/>
+    </group>
     <label name="refresh_parameters"/>
     <field name="refresh_parameters"/>
     <label name="start_date"/>

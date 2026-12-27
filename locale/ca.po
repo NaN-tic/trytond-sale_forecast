@@ -2504,3 +2504,59 @@ msgstr "Un producte només pot tenir una línia de previsió diària per dia."
 msgctxt "model:ir.message,text:msg_forecast_monthly_line_unique"
 msgid "A product can only have one monthly forecast line per month."
 msgstr "Un producte només pot tenir una línia de previsió mensual per mes."
+
+msgctxt "field:sales.forecast,statistical_case:"
+msgid "Statistical forecast (General)"
+msgstr "Previsió estadística (General)"
+
+msgctxt "field:sales.forecast,forecast_warehouse:"
+msgid "Forecast warehouse"
+msgstr "Magatzem de previsió"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "Standard"
+msgstr "Estàndard"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "Expected demand"
+msgstr "Demanda prevista"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "Low demand"
+msgstr "Demanda baixa"
+
+msgctxt "selection:sales.forecast,statistical_case:"
+msgid "High demand"
+msgstr "Demanda alta"
+
+msgctxt "field:sales.forecast.calculation,statistical_case:"
+msgid "Statistical forecast (General)"
+msgstr "Previsió estadística (General)"
+
+msgctxt "field:sales.forecast.calculation,forecast_warehouse:"
+msgid "Forecast warehouse"
+msgstr "Magatzem de previsió"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "Standard"
+msgstr "Estàndard"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "Expected demand"
+msgstr "Demanda prevista"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "Low demand"
+msgstr "Demanda baixa"
+
+msgctxt "selection:sales.forecast.calculation,statistical_case:"
+msgid "High demand"
+msgstr "Demanda alta"
+
+msgctxt "field:sales.forecast,accuracy:"
+msgid "Weekly model validation"
+msgstr "Validació del model setmanal"
+
+msgctxt "model:ir.message,text:msg_statistical_general"
+msgid "Select General for statistical forecasting."
+msgstr "Selecciona General per a la previsió estadística."

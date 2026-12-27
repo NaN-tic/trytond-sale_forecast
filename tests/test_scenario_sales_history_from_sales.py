@@ -354,3 +354,20 @@ class TestSalesHistoryFromSales(unittest.TestCase):
             self.assertIsNone(
                 calculation.product_increase_lines[0].selected_period_growth)
             self.assertEqual(calculation.product_increase_lines[0].percentage, .1)
+
+        with self.subTest(scenario='Statistical demand by warehouse and risk level'):
+            start = date.today() + timedelta(days=7 - date.today().weekday())
+            quantities = []
+            for case in ('low', 'values', 'high'):
+                plan = Forecast(name=case, company=company,
+                    calculation_method='general', statistical_case=case,
+                    forecast_warehouse=warehouse, start_date=start,
+                    end_date=start + timedelta(days=6))
+                plan.product_templates.append(ProductTemplate(template.id))
+                plan.save()
+                plan.click('calculate')
+                plan.reload()
+                self.assertIn('WAPE', plan.accuracy)
+                self.assertIn('MAE', plan.accuracy)
+                quantities.append(plan.lines[0].base_quantity)
+            self.assertEqual(quantities, sorted(quantities))
