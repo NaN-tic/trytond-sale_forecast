@@ -115,7 +115,7 @@ weeks of sales before the forecast and before the current week. Weeks
 without sales count as zero, including periods before the first sale.
 
 The model with the lowest rolling one-week absolute error over the last
-12 weeks wins. Candidates are a three-week mean, a six-week median, the
+12 weeks wins. Core candidates are a three-week mean, a six-week median, the
 same week 52 weeks earlier, ARIMA(1,1,0) and additive Holt-Winters.
 MAE is in product units. Positive bias indicates overestimation. WAPE is
 the total absolute error divided by observed demand and is undefined
@@ -126,3 +126,17 @@ by the square root of weeks ahead. These scenarios do not guarantee
 coverage. Check short histories, promotions and isolated peaks manually.
 The displayed weekly estimates precede growth and calendar adjustments.
 Warehouse-specific and Low/High runs stay out of company-wide comparisons.
+
+If at least one third of the training weeks are zero, Croston and TSB
+also compete. Otherwise a capped mean is considered for positive medians.
+Exceptional peaks are flagged against the previous 12 observations.
+Recorded sales remain unchanged. The separate MAE audit holds out four
+weeks from selection and reports mean absolute error over the first
+one, two and four weeks. Operational forecasts then use all closed weeks.
+
+In a statistical run, enable family reconciliation and select a category
+root. Products that map to one branch and share a unit are reconciled
+within the forecast scope. Ambiguous and single-product groups retain
+individual estimates. Promotion uplift applies to the whole selection,
+prorated by days in each week before growth and calendar adjustments.
+For example, a 70% uplift for two days adds 20% to a full weekly estimate.

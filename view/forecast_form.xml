@@ -18,6 +18,16 @@
     <label name="forecast_warehouse"/>
     <field name="forecast_warehouse"/>
     <newline/>
+    <label name="reconcile_family"/>
+    <field name="reconcile_family"/>
+    <label name="promotion_percent"/>
+    <field name="promotion_percent"/>
+    <label name="promotion_start"/>
+    <field name="promotion_start"/>
+    <label name="promotion_end"/>
+    <field name="promotion_end"/>
+
+    <newline/>
     <group id="accuracy_panel" col="1" colspan="6">
         <label name="accuracy"/>
         <field name="accuracy" height="110"/>
