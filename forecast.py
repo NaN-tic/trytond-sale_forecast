@@ -955,6 +955,15 @@ class SalesForecastCalendarDay(ModelSQL, ModelView):
                         'distribution_calculated_at': None,
                         })
 
+    def get_rec_name(self, name):
+        parts = []
+        if self.date is not None:
+            parts.append(str(self.date))
+        if self.day_type:
+            field = type(self).day_type
+            parts.append(field.translated().__get__(self, type(self)))
+        return ' — '.join(parts) or super().get_rec_name(name)
+
 
 class CalendarEventLineMixin:
     "Invalidate cached parameters and preserve user edits to automatic days."
@@ -1070,6 +1079,22 @@ class SalesForecastCalendarDayProduct(
                     'sale_forecast.msg_missing_product_day_quantity',
                     product=record.product_template.rec_name))
 
+    def get_rec_name(self, name):
+        parts = []
+        if self.calendar_day:
+            parts.append(self.calendar_day.rec_name)
+        if self.product_template:
+            parts.append(self.product_template.rec_name)
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        operator = 'AND' if clause[1].startswith(('!', 'not ')) else 'OR'
+        return [operator,
+            ('calendar_day.rec_name', *clause[1:]),
+            ('product_template.rec_name', *clause[1:]),
+            ]
+
 
 class SalesForecastCalendarDaySpecial(
         CalendarEventLineMixin, ModelSQL, ModelView):
@@ -1141,6 +1166,19 @@ class SalesForecastCalendarDaySpecial(
                 seen_categories.update(category_ids)
                 seen_records.update(record_ids)
 
+    def get_rec_name(self, name):
+        parts = []
+        if self.scope:
+            field = type(self).scope
+            parts.append(field.translated().__get__(self, type(self)))
+        if self.calendar_day:
+            parts.append(self.calendar_day.rec_name)
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        return [('calendar_day.rec_name', *clause[1:])]
+
 
 class SalesForecastDistribution(ModelSQL, ModelView):
     'Sales Forecast Distribution'
@@ -1207,6 +1245,15 @@ class SalesForecastDistribution(ModelSQL, ModelView):
             updated_args.extend((records, values))
         super().write(*updated_args)
 
+    def get_rec_name(self, name):
+        parts = []
+        if self.weekday:
+            field = type(self).weekday
+            parts.append(field.translated().__get__(self, type(self)))
+        if self.computed_at is not None:
+            parts.append(str(self.computed_at))
+        return ' — '.join(parts) or super().get_rec_name(name)
+
 
 class SalesForecastEventResult(ModelSQL, ModelView):
     'Sales Forecast Event Result'
@@ -1249,6 +1296,19 @@ class SalesForecastEventResult(ModelSQL, ModelView):
             cursor = Transaction().connection.cursor()
             cursor.execute(*cls.__table__().delete())
             table_h.not_null_action('company', action='add')
+
+    def get_rec_name(self, name):
+        parts = []
+        if self.origin:
+            field = type(self).origin
+            parts.append(field.translated().__get__(self, type(self)))
+        if self.calendar_day:
+            parts.append(self.calendar_day.rec_name)
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        return [('calendar_day.rec_name', *clause[1:])]
 
 
 class SalesForecastManualLine(ModelSQL, ModelView):
@@ -1465,6 +1525,18 @@ class SalesForecastManualLine(ModelSQL, ModelView):
                         'sale_forecast_manual_updated_at': datetime.now(),
                         })
 
+    def get_rec_name(self, name):
+        parts = []
+        if self.product_template:
+            parts.append(self.product_template.rec_name)
+        if self.week_start is not None:
+            parts.append(str(self.week_start))
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        return [('product_template.rec_name', *clause[1:])]
+
 
 class SalesForecastCalculationProduct(ModelSQL):
     'Sales Forecast Calculation Product'
@@ -1574,6 +1646,22 @@ class SalesForecastCalculationCategoryIncrease(
                 'sale_forecast.msg_calculation_category_unique'),
         ]
 
+    def get_rec_name(self, name):
+        parts = []
+        if self.category:
+            parts.append(self.category.rec_name)
+        if self.calculation:
+            parts.append(self.calculation.rec_name)
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        operator = 'AND' if clause[1].startswith(('!', 'not ')) else 'OR'
+        return [operator,
+            ('category.rec_name', *clause[1:]),
+            ('calculation.rec_name', *clause[1:]),
+            ]
+
 
 class SalesForecastCalculationProductIncrease(
         CalculationIncreaseGrowthMixin, ModelSQL, ModelView):
@@ -1595,6 +1683,22 @@ class SalesForecastCalculationProductIncrease(
             'general increases. Enter a percentage, such as 5 for +5% or -5 '
             'for -5%. Enter 0 to keep the historical base without an '
             'increase.')
+
+    def get_rec_name(self, name):
+        parts = []
+        if self.calculation:
+            parts.append(self.calculation.rec_name)
+        if self.product_template:
+            parts.append(self.product_template.rec_name)
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        operator = 'AND' if clause[1].startswith(('!', 'not ')) else 'OR'
+        return [operator,
+            ('calculation.rec_name', *clause[1:]),
+            ('product_template.rec_name', *clause[1:]),
+            ]
 
 
 class StatisticalOptions:
