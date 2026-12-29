@@ -1656,11 +1656,7 @@ class SalesForecastCalculationCategoryIncrease(
 
     @classmethod
     def search_rec_name(cls, name, clause):
-        operator = 'AND' if clause[1].startswith(('!', 'not ')) else 'OR'
-        return [operator,
-            ('category.rec_name', *clause[1:]),
-            ('calculation.rec_name', *clause[1:]),
-            ]
+        return [('category.rec_name', *clause[1:])]
 
 
 class SalesForecastCalculationProductIncrease(
@@ -1694,11 +1690,7 @@ class SalesForecastCalculationProductIncrease(
 
     @classmethod
     def search_rec_name(cls, name, clause):
-        operator = 'AND' if clause[1].startswith(('!', 'not ')) else 'OR'
-        return [operator,
-            ('calculation.rec_name', *clause[1:]),
-            ('product_template.rec_name', *clause[1:]),
-            ]
+        return [('product_template.rec_name', *clause[1:])]
 
 
 class StatisticalOptions:
