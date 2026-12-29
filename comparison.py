@@ -256,3 +256,16 @@ class ComparisonLine(ModelSQL, ModelView):
         if not actual:
             return 'N/A'
         return f'{(forecast - actual) / actual * 100:.2f}%'
+
+    def get_rec_name(self, name):
+        parts = []
+        if self.product:
+            parts.append(self.product.rec_name)
+        if self.method:
+            field = type(self).method
+            parts.append(field.translated().__get__(self, type(self)))
+        return ' — '.join(parts) or super().get_rec_name(name)
+
+    @classmethod
+    def search_rec_name(cls, name, clause):
+        return [('product.rec_name', *clause[1:])]
