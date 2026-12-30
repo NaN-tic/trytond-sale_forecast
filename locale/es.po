@@ -2573,6 +2573,14 @@ msgctxt "model:ir.action.report,name:report_latest_forecasts"
 msgid "Latest Forecasts Excel"
 msgstr "Últimas previsiones Excel"
 
+msgctxt "model:sales.forecast.comparison-product.category,string:"
+msgid "Sales Forecast Comparison - Product Category"
+msgstr "Comparación de previsiones de ventas - Categoría de producto"
+
+msgctxt "model:sales.forecast.comparison-product.template,string:"
+msgid "Sales Forecast Comparison - Product Template"
+msgstr "Comparación de previsiones de ventas - Plantilla de producto"
+
 msgctxt "field:sales.forecast,statistical_case:"
 msgid "Statistical forecast (General)"
 msgstr "Previsión estadística (General)"
