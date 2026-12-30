@@ -2504,3 +2504,67 @@ msgstr "Un producte només pot tenir una línia de previsió diària per dia."
 msgctxt "model:ir.message,text:msg_forecast_monthly_line_unique"
 msgid "A product can only have one monthly forecast line per month."
 msgstr "Un producte només pot tenir una línia de previsió mensual per mes."
+
+msgctxt "model:ir.action,name:act_sale_forecast_calculation"
+msgid "Calculate Sales Forecasts"
+msgstr "Calcula previsions de vendes"
+
+msgctxt "model:ir.action,name:act_sale_forecast_manual_line"
+msgid "Manual Weekly Forecasts"
+msgstr "Previsions setmanals manuals"
+
+msgctxt "model:sales.forecast.comparison,string:"
+msgid "Sales Forecast Comparison"
+msgstr "Comparació de previsions de vendes"
+
+msgctxt "model:sales.forecast.comparison-product.category,string:"
+msgid "Sales Forecast Comparison - Product Category"
+msgstr "Comparació de previsions de vendes - Categoria de producte"
+
+msgctxt "model:sales.forecast.comparison-product.template,string:"
+msgid "Sales Forecast Comparison - Product Template"
+msgstr "Comparació de previsions de vendes - Plantilla de producte"
+
+msgctxt "model:sales.forecast.comparison.line,string:"
+msgid "Sales Forecast Comparison Line"
+msgstr "Línia de comparació de previsions de vendes"
+
+msgctxt "model:sales.forecast.manual_line,string:"
+msgid "Sales Forecast Manual Line"
+msgstr "Línia manual de previsió de vendes"
+
+msgctxt "selection:product.product,sale_forecast_key_account_source:"
+msgid "Customer Forecast"
+msgstr "Previsió del client"
+
+msgctxt "selection:product.product,sale_forecast_key_account_source:"
+msgid "Mixed"
+msgstr "Mixt"
+
+msgctxt "selection:product.product,sale_forecast_key_account_source:"
+msgid "Orders in Tryton"
+msgstr "Comandes a Tryton"
+
+msgctxt "selection:product.product,sale_forecast_method:"
+msgid "General Method"
+msgstr "Mètode general"
+
+msgctxt "selection:product.product,sale_forecast_method:"
+msgid "Key Accounts"
+msgstr "Grans comptes"
+
+msgctxt "selection:product.product,sale_forecast_method:"
+msgid "Manual"
+msgstr "Manual"
+
+msgctxt "selection:product.product,sale_forecast_method:"
+msgid "New Product"
+msgstr "Producte nou"
+
+msgctxt "selection:product.product,sale_forecast_new_product_source:"
+msgid "Average Months with History"
+msgstr "Mitjana de mesos amb historial"
+
+msgctxt "selection:product.product,sale_forecast_new_product_source:"
+msgid "Last Closed Month"
+msgstr "Últim mes tancat"
